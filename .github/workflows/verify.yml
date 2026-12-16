@@ -17,6 +17,7 @@ jobs:
           python-version: '3.x'
       - run: python3 scripts/sync-marketplace.py --check
       - run: node scripts/sync-marketplace.test.mjs
+      - run: node scripts/launch-pins.test.mjs
       - run: node scripts/crafts-audited-content.test.mjs
       - run: node scripts/package-payloads.mjs
       - run: node scripts/package-payloads.test.mjs

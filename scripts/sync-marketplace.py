@@ -11,6 +11,8 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from launch_pins import validate_launch_pins, validate_withdrawn
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKETPLACE = ROOT / "marketplace"
@@ -361,6 +363,8 @@ def validate_catalog(catalog: dict[str, Any], marketplace_dir: Path = MARKETPLAC
             raise ValueError(f'Plugin "{plugin["name"]}" has Craft metadata without kind "craft"')
         elif plugin.get("knowledgePack") is not None:
             raise ValueError(f'Plugin "{plugin["name"]}" has Knowledge Pack metadata without kind "knowledge-pack"')
+    validate_launch_pins(plugins)
+    validate_withdrawn(plugins)
     return catalog
 
 
@@ -503,6 +507,7 @@ def coven_manifest(plugin: dict[str, Any]) -> dict[str, Any]:
                 "mcp": bool(plugin.get("mcpServers")),
                 "rolePatch": bool(plugin.get("roleAffinity")),
             },
+            **({"withdrawn": plugin["withdrawn"]} if "withdrawn" in plugin else {}),
         },
     }
     if plugin.get("skill") or plugin.get("kind") in {"craft", "knowledge-pack"}:
@@ -687,6 +692,10 @@ def package_files(catalog: dict[str, Any], marketplace_dir: Path = MARKETPLACE) 
     return files
 
 
+def installation_policy(plugin: dict[str, Any]) -> str:
+    return "NOT_AVAILABLE" if "withdrawn" in plugin else "AVAILABLE"
+
+
 def marketplace_files(catalog: dict[str, Any], marketplace_dir: Path = MARKETPLACE) -> dict[Path, str]:
     plugins = [plugin for plugin in catalog["plugins"] if plugin.get("visibility", "public") != "hidden"]
     root_marketplace = {
@@ -703,11 +712,12 @@ def marketplace_files(catalog: dict[str, Any], marketplace_dir: Path = MARKETPLA
                 "category": plugin["category"],
                 "source": {"source": "local", "path": f"./plugins/{plugin['name']}"},
                 "policy": {
-                    "installation": "AVAILABLE",
+                    "installation": installation_policy(plugin),
                     "authentication": "ON_INSTALL",
                 },
                 "trust": plugin["trust"],
                 "roleAffinity": plugin.get("roleAffinity", []),
+                **({"withdrawn": plugin["withdrawn"]} if "withdrawn" in plugin else {}),
                 **(
                     {"kind": "craft", "craft": plugin["craft"]}
                     if plugin.get("kind") == "craft"
@@ -728,7 +738,7 @@ def marketplace_files(catalog: dict[str, Any], marketplace_dir: Path = MARKETPLA
                 # sources that escape the root.
                 "source": f"./plugins/{plugin['name']}",
                 "policy": {
-                    "installation": "AVAILABLE",
+                    "installation": installation_policy(plugin),
                     "authentication": "ON_INSTALL",
                 },
                 "category": plugin["category"],
@@ -738,6 +748,10 @@ def marketplace_files(catalog: dict[str, Any], marketplace_dir: Path = MARKETPLA
     }
     mcp_servers: dict[str, Any] = {}
     for plugin in plugins:
+        # This export lists servers on offer. A withdrawn plugin's manifest
+        # keeps its pinned launch, so existing installs still work.
+        if "withdrawn" in plugin:
+            continue
         plugin_servers = plugin.get("mcpServers", {})
         if plugin.get("kind") == "craft":
             plugin_servers = plugin["craft"].get("mcpServers", {})

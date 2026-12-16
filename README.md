@@ -12,9 +12,35 @@ Generate and verify:
 python3 scripts/sync-marketplace.py
 python3 scripts/sync-marketplace.py --check
 node scripts/sync-marketplace.test.mjs
+node scripts/launch-pins.test.mjs
 ```
 
 Register the marketplace with Codex using the `marketplace/` directory, which contains `.claude-plugin/marketplace.json`.
+
+## Pinning tool servers
+
+Every tool server launches one exact, reviewed release. `sync-marketplace.py` and its `--check` refuse anything else and name the entry:
+
+| Launcher | Required form |
+| --- | --- |
+| `npx` | `name@1.2.3`, or `git+https://…#<full commit>` |
+| `uvx` | `--from name==1.2.3 name`, or `--from git+https://…@<full commit> name` |
+| `dnx` | `Name@1.2.3` |
+| `docker run` | `image@sha256:<digest>`, optionally with a tag for readers |
+
+Other package runners and shells are refused, because the check cannot read what they would launch.
+
+To choose a release:
+
+1. Take one at least 14 days old with no open advisory.
+2. Look for advisories on OSV and on the project's own GitHub security page. Many projects publish only on the second.
+3. If every release that old has an open advisory, take the oldest release that has none, and say so in the PR.
+4. Start the server in an isolated container, with no real credentials, and confirm it lists its tools.
+5. Raise the plugin's `version`, so existing installs are offered the update.
+
+A pin does not lock the server's own dependencies: npm and PyPI still choose those at install time. When a dependency breaks a pinned server, add it as an exact `uvx --with name==1.2.3`.
+
+To stop offering a server, add `"withdrawn": {"reason": "…", "replacement": "other-plugin"}` to its catalog entry; `replacement` is optional. It leaves the MCP export and is marked `NOT_AVAILABLE`. Its package keeps the pinned launch, so existing installs still work.
 
 ## Extraction provenance
 
@@ -30,4 +56,4 @@ The root .claude-plugin/marketplace.json supports codex plugin marketplace add O
 
 ## Checks
 
-Before publication run the generator check, sync tests, audited Craft content tests, payload packager, and byte-for-byte payload tests. Preserve third-party licenses and provenance. Never commit credentials or add tool/vendor co-author trailers. Commits use Val's author identity and a Coven-Harness provenance trailer.
+Before publication run the generator check, sync tests, launch pin tests, audited Craft content tests, payload packager, and byte-for-byte payload tests. Preserve third-party licenses and provenance. Never commit credentials or add tool/vendor co-author trailers. Commits use Val's author identity and a Coven-Harness provenance trailer.

@@ -1,6 +1,6 @@
 {
   "name": "chrome-devtools",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Inspect and control Chrome via the DevTools protocol for debugging and performance work.",
   "author": {
     "name": "OpenCoven"

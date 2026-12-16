@@ -1,6 +1,6 @@
 {
   "name": "filesystem",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Scoped local file access through the MCP reference filesystem server.",
   "author": {
     "name": "OpenCoven"
