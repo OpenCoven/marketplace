@@ -1,6 +1,6 @@
 {
   "name": "serena",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Semantic code retrieval and editing toolkit purpose-built for coding agents and harnesses.",
   "author": {
     "name": "OpenCoven"
