@@ -221,7 +221,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "mongodb-mcp-server@3.4.0"
+        "mongodb-mcp-server@3.6.0"
       ],
       "type": "stdio",
       "env": {
