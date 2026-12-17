@@ -1,4 +1,5 @@
-// Every tool server must launch one exact, reviewed version. Each case below is
+// Every tool server must launch one exact, reviewed version, with its
+// dependencies locked to the time of that review. Each case below is
 // a catalog that `sync-marketplace.py --check` has to refuse, by name.
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,6 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SYNC = path.join(ROOT, "scripts", "sync-marketplace.py");
 const COMMIT = "5e4f5cd173c7ff3eed37ee3f1de6c266b937c5dc";
 const DIGEST = `sha256:${"a".repeat(64)}`;
+const CUTOFF = "2026-12-17T00:00:00Z";
 
 function plugin(name, server, extra = {}) {
   return {
@@ -77,6 +79,9 @@ function accepts(label, server) {
 
 const npx = (...args) => ({ command: "npx", args });
 const uvx = (...args) => ({ command: "uvx", args });
+// A launch with its dependencies locked to the review time.
+const npxAt = (...args) => npx(`--before=${CUTOFF}`, ...args);
+const uvxAt = (...args) => uvx("--exclude-newer", CUTOFF, ...args);
 const dnx = (...args) => ({ command: "dnx", args });
 const docker = (...args) => ({ command: "docker", args });
 
@@ -114,6 +119,25 @@ rejects("uvx: Git branch", uvx("--from", "git+https://github.com/o/r@main", "r")
 rejects("uvx: Git tag", uvx("--from", "git+https://github.com/o/r@v2.1.0", "r"), /full commit/);
 rejects("uvx: unpinned --with", uvx("--from", "a==1.0", "--with", "b", "a"), /==/);
 
+// --- dependencies: an exact server can still pull whatever its dependencies resolve to
+rejects("npx: no cutoff", npx("-y", "some-server@1.2.3"), /--before/);
+rejects("npx: cutoff after the package goes to the server", npx("-y", "some-server@1.2.3", `--before=${CUTOFF}`), /--before/);
+rejects("npx: cutoff without a value", npx("--before", "-y", "some-server@1.2.3"), /--before=/);
+rejects("npx: date without a time", npx("--before=2026-12-17", "-y", "some-server@1.2.3"), /UTC time/);
+rejects("npx: local time", npx("--before=2026-12-17T00:00:00-06:00", "-y", "some-server@1.2.3"), /UTC time/);
+rejects("npx: impossible date", npx("--before=2026-13-40T00:00:00Z", "-y", "some-server@1.2.3"), /UTC time/);
+rejects("npx: cutoff in the future", npx("--before=2999-01-01T00:00:00Z", "-y", "some-server@1.2.3"), /future/);
+rejects("npx: two cutoffs", npx(`--before=${CUTOFF}`, "--before=2020-01-01T00:00:00Z", "-y", "some-server@1.2.3"), /more than one/);
+rejects("npx: cutoff does not excuse a range", npxAt("-y", "some-server@^1.2.3"), /exact version/);
+rejects("uvx: no cutoff", uvx("--from", "some-server==1.2.3", "some-server"), /--exclude-newer/);
+rejects("uvx: cutoff after the command goes to the server", uvx("--from", "some-server==1.2.3", "some-server", "--exclude-newer", CUTOFF), /--exclude-newer/);
+rejects("uvx: cutoff without a value", uvx("--from", "some-server==1.2.3", "--exclude-newer"), /--exclude-newer/);
+rejects("uvx: date without a time", uvx("--exclude-newer", "2026-12-17", "--from", "some-server==1.2.3", "some-server"), /UTC time/);
+rejects("uvx: cutoff in the future", uvx("--exclude-newer=2999-01-01T00:00:00Z", "--from", "some-server==1.2.3", "some-server"), /future/);
+rejects("uvx: two cutoffs", uvxAt("--exclude-newer=2020-01-01T00:00:00Z", "--from", "some-server==1.2.3", "some-server"), /more than one/);
+rejects("uvx: one package exempted from the cutoff", uvxAt("--exclude-newer-package", "dep=2999-01-01T00:00:00Z", "--from", "some-server==1.2.3", "some-server"), /option/);
+rejects("uvx: cutoff does not excuse a range", uvxAt("--from", "some-server>=1.2", "some-server"), /==/);
+
 // --- NuGet
 rejects("dnx: missing version", dnx("Some.Server", "--yes"), /exact version/);
 rejects("dnx: wildcard", dnx("Some.Server@1.*", "--yes"), /exact version/);
@@ -140,14 +164,17 @@ for (const [command, args] of [
 ]) rejects(`${command}: unsupported launcher`, { command, args }, /not supported/);
 
 // --- exact forms stay valid
-accepts("npx exact", npx("-y", "some-server@1.2.3", "--flag", "x@latest"));
-accepts("npx exact, scoped prerelease", npx("-y", "@scope/some-server@1.2.3-beta.4"));
-accepts("npx exact --package", npx("-y", "--package=some-server@1.2.3", "some-bin"));
-accepts("npx full commit", npx("-y", `git+https://github.com/o/r.git#${COMMIT}`));
-accepts("uvx exact", uvx("--from", "some-server==2026.12.5", "some-server", "--x", "y"));
-accepts("uvx exact prerelease", uvx("--from", "some-server==0.0.1a8", "some-server"));
-accepts("uvx exact with extras", uvx("--from", "some-server[cli]==1.2", "some-server"));
-accepts("uvx full commit", uvx("--from", `git+https://github.com/o/r@${COMMIT}`, "r"));
+accepts("npx exact", npxAt("-y", "some-server@1.2.3", "--flag", "x@latest"));
+accepts("npx exact, scoped prerelease", npxAt("-y", "@scope/some-server@1.2.3-beta.4"));
+accepts("npx exact --package", npxAt("-y", "--package=some-server@1.2.3", "some-bin"));
+accepts("npx full commit", npxAt("-y", `git+https://github.com/o/r.git#${COMMIT}`));
+accepts("uvx exact", uvxAt("--from", "some-server==2026.12.5", "some-server", "--x", "y"));
+accepts("uvx exact prerelease", uvxAt("--from", "some-server==0.0.1a8", "some-server"));
+accepts("uvx exact with extras", uvxAt("--from", "some-server[cli]==1.2", "some-server"));
+accepts("npx cutoff after -y", npx("-y", `--before=${CUTOFF}`, "some-server@1.2.3"));
+accepts("uvx cutoff with =", uvx(`--exclude-newer=${CUTOFF}`, "--from", "some-server==1.2.3", "some-server"));
+accepts("uvx cutoff between packages", uvx("--from", "some-server==1.2.3", "--exclude-newer", CUTOFF, "--with", "dep==2.0", "some-server"));
+accepts("uvx full commit", uvxAt("--from", `git+https://github.com/o/r@${COMMIT}`, "r"));
 accepts("dnx exact", dnx("Some.Server@1.4.23", "--source", "https://api.nuget.org/v3/index.json", "--yes"));
 accepts("docker digest", docker("run", "-i", "--rm", "-e", "TOKEN", `org/image@${DIGEST}`));
 accepts("docker tag and digest", docker("run", "-i", "--rm", `org/image:1.4.1@${DIGEST}`));
@@ -156,10 +183,10 @@ accepts("remote", { type: "http", url: "https://example.com/mcp" });
 
 // A withdrawn entry says why, is not offered, and keeps its pinned launch for
 // people who already installed it.
-const pinned = npx("-y", "old-server@1.2.3");
+const pinned = npxAt("-y", "old-server@1.2.3");
 const reason = "The publisher archived it with a known flaw.";
 check("withdrawn entry", () => withFixture(
-  [plugin("old-server", pinned, { withdrawn: { reason, replacement: "new-server" } }), plugin("new-server", npx("new-server@2.0.0"))],
+  [plugin("old-server", pinned, { withdrawn: { reason, replacement: "new-server" } }), plugin("new-server", npxAt("new-server@2.0.0"))],
   (sync, read) => {
     const result = sync();
     assert.equal(result.status, 0, result.stderr);

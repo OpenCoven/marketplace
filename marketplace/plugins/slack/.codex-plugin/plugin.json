@@ -1,6 +1,6 @@
 {
   "name": "slack",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Read channels, search history, and post approved messages to Slack workspaces.",
   "author": {
     "name": "OpenCoven"
