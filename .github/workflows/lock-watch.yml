@@ -1,0 +1,71 @@
+# Audits every locked tool server weekly and keeps one issue up to date.
+# It changes no pins. See "Keeping the lock current" in the README.
+name: Lock watch
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      test_run:
+        description: Check a made-up catalog with a known advisory, and open a separate test issue
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: lock-watch
+  cancel-in-progress: false
+jobs:
+  # Resolves other people's packages, so this job can read the code and nothing else.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Audit the locked trees
+        if: ${{ !inputs.test_run }}
+        run: python3 scripts/audit_lock.py --out report.json
+      - name: Audit the test catalog
+        if: ${{ inputs.test_run }}
+        run: python3 scripts/audit_lock.py --catalog scripts/fixtures/known-advisory/catalog.json --decisions scripts/fixtures/known-advisory/advisory-decisions.json --out report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: lock-report
+          path: report.json
+          if-no-files-found: ignore
+  # Runs no package. It only turns the report into an issue.
+  report:
+    needs: audit
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        # With no report, the next step says the check did not finish.
+        continue-on-error: true
+        with:
+          name: lock-report
+          path: report
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_RUN: ${{ inputs.test_run && '--test-run' || '' }}
+        run: python3 scripts/report_lock_issue.py report/report.json $TEST_RUN

@@ -13,6 +13,8 @@ python3 scripts/sync-marketplace.py
 python3 scripts/sync-marketplace.py --check
 node scripts/sync-marketplace.test.mjs
 node scripts/launch-pins.test.mjs
+python3 scripts/audit_lock.py --check-decisions
+python3 scripts/test_lock_watch.py
 ```
 
 Register the marketplace with Codex using the `marketplace/` directory, which contains `.claude-plugin/marketplace.json`.
@@ -29,6 +31,8 @@ Every tool server launches one exact, reviewed release, with its dependencies lo
 | `docker run` | `image@sha256:<digest>`, optionally with a tag for readers |
 
 The cutoff is a UTC time such as `2026-12-17T00:00:00Z`. npm and PyPI ignore every package version published after it, so a server's dependencies resolve the same way on each start. `dnx` has no such option, so the NuGet entry's dependencies still float.
+
+A `uvx` lock also depends on the Python it runs on, because an older Python can need older dependencies. The weekly audit checks Python 3.13 and 3.11.
 
 Other package runners and shells are refused, because the check cannot read what they would launch.
 
@@ -52,6 +56,28 @@ When a dependency breaks a pinned server, add it as an exact `uvx --with name==1
 
 To stop offering a server, add `"withdrawn": {"reason": "…", "replacement": "other-plugin"}` to its catalog entry; `replacement` is optional. It leaves the MCP export and is marked `NOT_AVAILABLE`. Its package keeps the pinned launch, so existing installs still work.
 
+## Keeping the lock current
+
+The `Lock watch` workflow runs every Monday, and on demand from the Actions tab. It resolves and audits every locked tree, then opens or updates one issue, "Locked tool servers need a look", when:
+
+- a locked tree has an advisory that `marketplace/advisory-decisions.json` does not record;
+- a held server has reached its date to look again;
+- a pinned server has a newer release that is at least 14 days old, with no high or critical advisory in the tree it resolves today;
+- a tree could not be audited. That also fails the run.
+
+It changes no pins. Container images are locked by digest but not audited, and the issue says so. To see it work, run it with **test_run** on: it checks a made-up catalog with a known advisory and opens a separate test issue.
+
+When a server keeps an advisory, record why in `marketplace/advisory-decisions.json`:
+
+```json
+"server-name": {
+  "decision": "hold",
+  "reason": "Why it is safe enough to keep, and what would change that.",
+  "lookAgain": "2027-01-14",
+  "advisories": ["GHSA-xxxx-xxxx-xxxx"]
+}
+```
+
 ## Extraction provenance
 
 Extracted without changing payload bytes from `OpenCoven/coven-cave` commit `febf36ab1cbb76f5ee58b17f6ea75aeea020c630`, as part of https://github.com/OpenCoven/coven-cave/issues/5993. Existing author, license, source revision, and third-party notice metadata is retained. Cave owns the application UI and runtime contracts; this repository owns payload authoring and distribution.
@@ -66,4 +92,4 @@ The root .claude-plugin/marketplace.json supports codex plugin marketplace add O
 
 ## Checks
 
-Before publication run the generator check, sync tests, launch pin tests, audited Craft content tests, payload packager, and byte-for-byte payload tests. Preserve third-party licenses and provenance. Never commit credentials or add tool/vendor co-author trailers. Commits use Val's author identity and a Coven-Harness provenance trailer.
+Before publication run the generator check, sync tests, launch pin tests, advisory decision check, lock watch tests, audited Craft content tests, payload packager, and byte-for-byte payload tests. Preserve third-party licenses and provenance. Never commit credentials or add tool/vendor co-author trailers. Commits use Val's author identity and a Coven-Harness provenance trailer.

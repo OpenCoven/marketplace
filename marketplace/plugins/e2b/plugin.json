@@ -1,6 +1,6 @@
 {
   "name": "e2b",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Run code in secure, ephemeral E2B cloud sandboxes for execution and testing.",
   "author": {
     "name": "OpenCoven"
@@ -36,6 +36,9 @@
       "codex": true,
       "mcp": true,
       "rolePatch": false
+    },
+    "withdrawn": {
+      "reason": "Its publisher archived this server and no longer maintains it. It holds an E2B API key, and known high-severity flaws in what it depends on will not be fixed."
     }
   },
   "mcpServers": {
