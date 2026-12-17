@@ -31,6 +31,10 @@ class Starting(unittest.TestCase):
         problems = start_servers.judge(results, {"b": "old", "c": "gone"})
         self.assertEqual(len(problems), 3)
 
+    def test_a_server_that_hangs_shows_what_it_is_still_running(self):
+        rows = [(1, 0, "init"), (10, 1, "npx.cmd"), (11, 10, "node npm-cli.js exec"), (12, 11, "node-gyp   rebuild"), (13, 99, "unrelated")]
+        self.assertEqual(start_servers.descendants(10, rows), ["node npm-cli.js exec", "node-gyp rebuild"])
+
     def test_the_runners_own_tokens_are_not_passed_on(self):
         for name in ("GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN", "GH_TOKEN", "RUNNER_TEMP", "SOME_SECRET"):
             self.assertTrue(start_servers.PRIVATE_ENV.search(name), name)

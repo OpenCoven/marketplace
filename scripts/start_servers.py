@@ -118,6 +118,36 @@ def stop(process: subprocess.Popen[str]) -> None:
         pass
 
 
+def descendants(root: int, rows: list[tuple[int, int, str]]) -> list[str]:
+    """Command lines of every process below root, from (pid, parent, command) rows."""
+    found, below = [], {root}
+    for _ in range(12):
+        new = [(pid, command) for pid, parent, command in rows if parent in below and pid not in below]
+        if not new:
+            break
+        below.update(pid for pid, _ in new)
+        found += [" ".join(command.split())[:240] for _, command in new]
+    return found[:20]
+
+
+def running_under(pid: int) -> list[str]:
+    """What a server that has not answered is still doing, such as building a native module."""
+    try:
+        if WINDOWS:
+            listing = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress"],
+                capture_output=True, text=True, timeout=60,
+            )
+            rows = [(item["ProcessId"], item["ParentProcessId"], item.get("CommandLine") or "") for item in json.loads(listing.stdout)]
+        else:
+            listing = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,command="], capture_output=True, text=True, timeout=60)
+            rows = [(int(a), int(b), c) for a, b, c in (line.split(None, 2) for line in listing.stdout.splitlines() if len(line.split(None, 2)) == 3)]
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        return [f"could not list processes: {error}"]
+    return descendants(pid, rows)
+
+
 def start(name: str, server: dict[str, Any], values: dict[str, str], work: Path) -> dict[str, Any]:
     def fill(text: str) -> str:
         return re.sub(r"\$\{(\w+)\}", lambda match: values.get(match[1], FAKE), text)
@@ -210,6 +240,8 @@ def start(name: str, server: dict[str, Any], values: dict[str, str], work: Path)
         result.update(status="passed", tools=len(tools))
     except (RuntimeError, OSError, KeyError) as error:
         result.update(status="failed", reason=str(error))
+        if process.poll() is None:
+            result["still_running"] = running_under(process.pid)
     finally:
         stop(process)
     result["seconds"] = round(time.time() - started, 1)
