@@ -6,6 +6,9 @@ to run anywhere else unless told the machine is disposable.
 Each server gets placeholder credentials and an environment without the runner's own
 tokens. A server passes only when it answers initialize and lists at least one tool.
 A server this machine cannot run is reported as skipped, never as passing.
+
+An npx server's package is installed first, with its own time limit, so the start is
+timed on its own: npm can take minutes to install a large tree on a Windows runner.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FAKE = "placeholder-not-a-credential"
 WINDOWS = os.name == "nt"
 LAUNCHERS = ("npx", "uvx", "dnx", "docker")
+INSTALL_SECONDS = 1500
 # Nothing a server needs starts with these, and some of them carry the job's tokens.
 PRIVATE_ENV = re.compile(r"^(GITHUB_|ACTIONS_|RUNNER_|INPUT_|GH_|NODE_AUTH|NPM_TOKEN)|TOKEN|SECRET|PASSWORD", re.IGNORECASE)
 
@@ -167,6 +171,13 @@ def start(name: str, server: dict[str, Any], values: dict[str, str], work: Path)
     env = {key: value for key, value in os.environ.items() if not PRIVATE_ENV.search(key)}
     env.update({key: fill(value) for key, value in (server.get("env") or {}).items()})
     env["NO_UPDATE_NOTIFIER"] = "1"
+    if server["command"] == "npx":
+        # A large tree can take npm minutes to install on a Windows runner, so the
+        # install has its own limit and the start below times the server alone.
+        installed = install(program, [fill(arg) for arg in server["args"]], home, env)
+        result.update(installed)
+        if "reason" in installed:
+            return {"stderr_tail": "", **result, "status": "failed", "stdout_noise": []}
     started = time.time()
     process = subprocess.Popen(
         [program, *map(fill, server["args"])],
@@ -250,6 +261,36 @@ def start(name: str, server: dict[str, Any], values: dict[str, str], work: Path)
     return result
 
 
+def npx_install(args: list[str]) -> list[str]:
+    """The same npx options and package, running node instead of the server.
+
+    npx keys its cache by package, so the start that follows reuses this install.
+    """
+    for index, arg in enumerate(args):
+        if not arg.startswith("-"):
+            return [*args[:index], f"--package={arg}", "--", "node", "-e", "0"]
+    raise ValueError("npx names no package")
+
+
+def install(program: str, args: list[str], home: Path, env: dict[str, str]) -> dict[str, Any]:
+    """Install an npx server's package on its own clock; the result says how it went."""
+    began = time.time()
+    process = subprocess.Popen(
+        [program, *npx_install(args)], cwd=home, env=env, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+        start_new_session=not WINDOWS,
+    )
+    try:
+        output, _ = process.communicate(timeout=INSTALL_SECONDS)
+    except subprocess.TimeoutExpired:
+        stop(process)
+        return {"install_seconds": round(time.time() - began, 1), "reason": f"npm did not finish installing in {INSTALL_SECONDS} seconds"}
+    result: dict[str, Any] = {"install_seconds": round(time.time() - began, 1)}
+    if process.returncode:
+        result.update(reason=f"npm could not install it (status {process.returncode})", stderr_tail=output[-2500:])
+    return result
+
+
 def known_failures(path: Path, system: str) -> dict[str, str]:
     """Failures already looked into, as {platform: {server: reason}}."""
     return json.loads(path.read_text("utf-8")).get(system, {}) if path.exists() else {}
@@ -278,12 +319,12 @@ def summary(system: str, results: list[dict[str, Any]]) -> str:
         "",
         f"{counts['failed']} failed, {counts['known failure']} known failures, {counts['skipped']} skipped. A skipped server was not tested.",
         "",
-        "| Server | Result | Tools | Seconds | Detail |",
-        "| --- | --- | --- | --- | --- |",
+        "| Server | Result | Tools | Install seconds | Start seconds | Detail |",
+        "| --- | --- | --- | --- | --- | --- |",
     ]
     for r in sorted(results, key=lambda r: (r["status"] == "passed", r["name"])):
         detail = (r.get("known") or r.get("reason") or "").replace("|", "\\|").replace("\n", " ")[:300]
-        lines.append(f"| {r['name']} | {r['status']} | {r.get('tools', '')} | {r.get('seconds', '')} | {detail} |")
+        lines.append(f"| {r['name']} | {r['status']} | {r.get('tools', '')} | {r.get('install_seconds', '')} | {r.get('seconds', '')} | {detail} |")
     return "\n".join(lines) + "\n"
 
 

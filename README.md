@@ -81,7 +81,7 @@ When a server keeps an advisory, record why in `marketplace/advisory-decisions.j
 
 ## Starting every server
 
-The `Start servers` workflow launches each `npx`, `uvx`, `dnx` and `docker` entry on Linux, macOS and Windows, with placeholder credentials and no secrets, and passes a server only when it lists its tools. It runs when the catalog changes and every Monday. A server the runner cannot start, such as a Linux container on macOS, is listed as skipped and never counted as passing.
+The `Start servers` workflow launches each `npx`, `uvx`, `dnx` and `docker` entry on Linux, macOS and Windows, with placeholder credentials and no secrets, and passes a server only when it lists its tools. Each `npx` package is installed first, with its own 25-minute limit, so the 7-minute start limit times the server alone: npm can take minutes to install a large tree on a Windows runner. It runs when the catalog changes and every Monday. A server the runner cannot start, such as a Linux container on macOS, is listed as skipped and never counted as passing.
 
 A failure that cannot be fixed here goes in `scripts/start-known-failures.json` with its reason, as `{"Windows": {"server-name": "reason"}}`. The run fails if a known failure starts working, so the list stays true.
 
