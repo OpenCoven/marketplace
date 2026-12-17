@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "servers": {
+    "azure-devops": {
+      "decision": "hold",
+      "reason": "The latest release needs @azure/msal-node 5, and the fix is in 7.1.0. The fix changes only confidential client applications, and this server signs people in through a public client application.",
+      "lookAgain": "2027-01-14",
+      "advisories": [
+        "GHSA-xcx6-jx8p-x3h5"
+      ]
+    },
+    "brightdata": {
+      "decision": "hold",
+      "reason": "The high flaws are in the MCP SDK's HTTP server, OAuth client and URI template code, and one in zod. This server talks only over stdio. Bright Data 5.0.0 is clean and reaches 14 days on 22 December, and 5.1.0 on 29 December. Version 5 is a major change, so read its notes first.",
+      "lookAgain": "2026-12-22",
+      "advisories": [
+        "GHSA-345p-7cg4-v4c7",
+        "GHSA-46jr-4wx8-v453",
+        "GHSA-6prh-2h8m-c8cw",
+        "GHSA-6qxp-vccf-f47h",
+        "GHSA-8r9q-7v3j-jr4g",
+        "GHSA-f897-62hf-6gxq",
+        "GHSA-mrhx-c7xc-m3w5",
+        "GHSA-rvq5-wwqv-78pq",
+        "GHSA-w48q-cv73-mx4w"
+      ]
+    },
+    "dbhub": {
+      "decision": "hold",
+      "reason": "No clean release is 14 days old yet. A hostile SQL Server could hang the driver, so connect only to databases you trust. DBHub 2.1.1 reaches 14 days on 23 December, and 2.2.0 on 24 December. Both are clean.",
+      "lookAgain": "2026-12-24",
+      "advisories": [
+        "GHSA-2mw9-3rwf-qwcg"
+      ]
+    },
+    "desktop-commander": {
+      "decision": "hold",
+      "reason": "Moved to 0.3.5, which drops eight high flaws in node-forge. Two remain in every release. The unzipper flaw is in extracting to a folder, which exceljs does not do. The zod flaw lets an oversized list exhaust the server's own memory.",
+      "lookAgain": "2027-01-07",
+      "advisories": [
+        "GHSA-2756-j7rr-9464",
+        "GHSA-c6wh-w8c3-cv3g",
+        "GHSA-mrhx-c7xc-m3w5",
+        "GHSA-w5hq-g745-h8pq"
+      ]
+    },
+    "firecrawl": {
+      "decision": "hold",
+      "reason": "No clean release is 14 days old yet. The flaw lets an oversized list exhaust the server's own memory, and only the assistant that started it sends it input. Firecrawl 3.44.0 is clean and reaches 14 days on 31 December.",
+      "lookAgain": "2026-12-31",
+      "advisories": [
+        "GHSA-mrhx-c7xc-m3w5"
+      ]
+    },
+    "markitdown": {
+      "decision": "accept",
+      "reason": "The soupsieve flaws reach only Python older than 3.11.5, where the fixed release does not install. MarkItDown does not use CSS selectors, which is where the flaws are.",
+      "lookAgain": "2027-01-14",
+      "advisories": [
+        "GHSA-6655-6qjp-jx7x",
+        "GHSA-7g44-g9rc-x53w",
+        "GHSA-mmhr-3c5m-f64f"
+      ]
+    },
+    "next-devtools": {
+      "decision": "hold",
+      "reason": "The latest release, and the project's main branch, pin MCP SDK 1.25.2. Its high flaws are in the SDK's HTTP server and OAuth client code, and this server only contains the stdio transport. It holds no credential.",
+      "lookAgain": "2027-01-14",
+      "advisories": [
+        "GHSA-22jm-h49p-29qw",
+        "GHSA-345p-7cg4-v4c7",
+        "GHSA-46jr-4wx8-v453",
+        "GHSA-6prh-2h8m-c8cw",
+        "GHSA-6qxp-vccf-f47h",
+        "GHSA-f897-62hf-6gxq",
+        "GHSA-rmxm-3fg6-px4f",
+        "GHSA-rvq5-wwqv-78pq"
+      ]
+    },
+    "searxng": {
+      "decision": "accept",
+      "reason": "Moderate only, in how css-what parses and writes CSS selectors. No newer release of the server avoids them.",
+      "lookAgain": "2027-01-14",
+      "advisories": [
+        "GHSA-2xp8-p559-r942",
+        "GHSA-4x64-245j-54h4",
+        "GHSA-9j36-46c5-8qff"
+      ]
+    },
+    "serena": {
+      "decision": "hold",
+      "reason": "Serena's latest release and main branch pin filelock 3.25.2 and werkzeug 3.1.7 exactly, so no cutoff can move them. The high filelock flaw is in ReadWriteLock, which Serena does not use. Its dashboard listens only on this computer. The soupsieve flaws reach only Python older than 3.11.5.",
+      "lookAgain": "2027-01-14",
+      "advisories": [
+        "GHSA-22wc-j8c9-7gxg",
+        "GHSA-386w-3w6q-9c53",
+        "GHSA-567q-5qvw-pf92",
+        "GHSA-57mc-wxv7-332q",
+        "GHSA-5qxg-3g64-7g62",
+        "GHSA-6655-6qjp-jx7x",
+        "GHSA-69hj-f68j-2879",
+        "GHSA-6hxh-7x44-pwfg",
+        "GHSA-6w8w-m5rc-xhvp",
+        "GHSA-7g44-g9rc-x53w",
+        "GHSA-7mx6-8qvh-pvc4",
+        "GHSA-8f2v-28m2-26xx",
+        "GHSA-8gxc-gmm5-cjc4",
+        "GHSA-8mx5-7m5m-r77g",
+        "GHSA-9vhv-jxww-xfm5",
+        "GHSA-c7vg-7rqj-fjhq",
+        "GHSA-cwqr-hh33-gh44",
+        "GHSA-cx2x-xp53-fq3w",
+        "GHSA-f37p-fqrx-f498",
+        "GHSA-f65c-c2qh-wf3m",
+        "GHSA-fff3-xpx8-wvvv",
+        "GHSA-fmp2-7mgr-gp5h",
+        "GHSA-fq56-3cx3-fjxp",
+        "GHSA-g6x2-hccm-hh4m",
+        "GHSA-gqj6-5294-r46r",
+        "GHSA-h4mc-mqxc-5vrm",
+        "GHSA-hjx8-83j4-9x3q",
+        "GHSA-j77v-qg7h-37qr",
+        "GHSA-j8f7-rjxc-mr56",
+        "GHSA-jcqr-c9r9-vgjh",
+        "GHSA-jw9g-h6rh-jp8v",
+        "GHSA-mmhr-3c5m-f64f",
+        "GHSA-q5j8-xrw5-8mhf",
+        "GHSA-qg3h-xpfc-449f",
+        "GHSA-qhq2-c99f-cqjv",
+        "GHSA-rfpc-qcw5-3pc4",
+        "GHSA-v4x8-3wr5-3wq8",
+        "GHSA-v72p-9mx4-gh3c",
+        "GHSA-vggp-mrgc-7g8j",
+        "GHSA-x3f4-g3q6-f985"
+      ]
+    },
+    "tavily": {
+      "decision": "hold",
+      "reason": "The latest release pins MCP SDK 1.26.0. Its high flaws are in the SDK's HTTP server and OAuth client code, and this server only contains the stdio transport. The project's main branch already uses a fixed SDK, so look for a release after 0.2.22.",
+      "lookAgain": "2027-01-07",
+      "advisories": [
+        "GHSA-22jm-h49p-29qw",
+        "GHSA-46jr-4wx8-v453",
+        "GHSA-6prh-2h8m-c8cw",
+        "GHSA-6qxp-vccf-f47h",
+        "GHSA-f897-62hf-6gxq",
+        "GHSA-rmxm-3fg6-px4f",
+        "GHSA-rvq5-wwqv-78pq"
+      ]
+    }
+  }
+}

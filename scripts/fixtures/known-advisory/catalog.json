@@ -1,0 +1,23 @@
+{
+  "name": "known-advisory-fixture",
+  "plugins": [
+    {
+      "name": "fixture-npx",
+      "mcpServers": {
+        "fixture-npx": {
+          "command": "npx",
+          "args": ["-y", "--before=2026-12-17T00:00:00Z", "@bytebase/dbhub@2.1.0"]
+        }
+      }
+    },
+    {
+      "name": "fixture-uvx",
+      "mcpServers": {
+        "fixture-uvx": {
+          "command": "uvx",
+          "args": ["--exclude-newer", "2026-12-17T00:00:00Z", "--from", "filelock==3.25.2", "filelock"]
+        }
+      }
+    }
+  ]
+}

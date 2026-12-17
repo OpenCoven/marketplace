@@ -9,7 +9,7 @@
     {
       "name": "github",
       "displayName": "GitHub",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "description": "Repository, issue, and pull request context for implementation, review, release, and triage workflows.",
       "category": "Developer Tools",
       "keywords": [
@@ -63,6 +63,9 @@
           "Prefer read-only queries before mutations",
           "Never reveal token values"
         ]
+      },
+      "withdrawn": {
+        "reason": "Its publisher archived this server and no longer maintains it. It holds a GitHub token, and known high-severity flaws in what it depends on will not be fixed."
       }
     },
     {
@@ -1869,7 +1872,7 @@
     {
       "name": "desktop-commander",
       "displayName": "Desktop Commander",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "description": "Terminal commands, file operations, and process management on the local machine over MCP.",
       "category": "Developer Tools",
       "keywords": [
@@ -1895,7 +1898,7 @@
           "args": [
             "-y",
             "--before=2026-12-17T00:00:00Z",
-            "@wonderwhy-er/desktop-commander@0.3.4"
+            "@wonderwhy-er/desktop-commander@0.3.5"
           ],
           "type": "stdio"
         }
@@ -5094,7 +5097,7 @@
     {
       "name": "e2b",
       "displayName": "E2B Code Sandbox",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "description": "Run code in secure, ephemeral E2B cloud sandboxes for execution and testing.",
       "category": "Developer Tools",
       "keywords": [
@@ -5149,6 +5152,9 @@
           "Keep sandboxes ephemeral",
           "Summarize stdout/stderr and exit codes"
         ]
+      },
+      "withdrawn": {
+        "reason": "Its publisher archived this server and no longer maintains it. It holds an E2B API key, and known high-severity flaws in what it depends on will not be fixed."
       }
     },
     {
@@ -5211,7 +5217,7 @@
     {
       "name": "browserbase",
       "displayName": "Browserbase",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "description": "Drive cloud headless browsers for automation, scraping, and end-to-end checks.",
       "category": "Browser & Web",
       "keywords": [
@@ -5275,6 +5281,9 @@
           "Respect robots and site terms",
           "Report URLs visited and actions taken"
         ]
+      },
+      "withdrawn": {
+        "reason": "Its publisher archived this server, and has also retired the package that replaced it. It holds a Browserbase API key, and known high-severity flaws in what it depends on will not be fixed."
       }
     },
     {
