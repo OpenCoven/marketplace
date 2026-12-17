@@ -15,6 +15,7 @@ node scripts/sync-marketplace.test.mjs
 node scripts/launch-pins.test.mjs
 python3 scripts/audit_lock.py --check-decisions
 python3 scripts/test_lock_watch.py
+python3 scripts/test_start_servers.py
 ```
 
 Register the marketplace with Codex using the `marketplace/` directory, which contains `.claude-plugin/marketplace.json`.
@@ -30,7 +31,7 @@ Every tool server launches one exact, reviewed release, with its dependencies lo
 | `dnx` | `Name@1.2.3` |
 | `docker run` | `image@sha256:<digest>`, optionally with a tag for readers |
 
-The cutoff is a UTC time such as `2026-12-17T00:00:00Z`. npm and PyPI ignore every package version published after it, so a server's dependencies resolve the same way on each start. `dnx` has no such option, so the NuGet entry's dependencies still float.
+The cutoff is a UTC time such as `2026-12-17T00:00:00Z`. npm and PyPI ignore every package version published after it, so a server's dependencies resolve the same way on each start. `dnx` has no such option. `NuGet.Mcp.Server` needs none: its package, and the package for each platform it names at the same version, declare no dependencies and carry every library they load. What still varies is the .NET runtime it finds, 10 or later.
 
 A `uvx` lock also depends on the Python it runs on, because an older Python can need older dependencies. The weekly audit checks Python 3.13 and 3.11.
 
@@ -78,6 +79,14 @@ When a server keeps an advisory, record why in `marketplace/advisory-decisions.j
 }
 ```
 
+## Starting every server
+
+The `Start servers` workflow launches each `npx`, `uvx`, `dnx` and `docker` entry on Linux, macOS and Windows, with placeholder credentials and no secrets, and passes a server only when it lists its tools. It runs when the catalog changes and every Monday. A server the runner cannot start, such as a Linux container on macOS, is listed as skipped and never counted as passing.
+
+A failure that cannot be fixed here goes in `scripts/start-known-failures.json` with its reason, as `{"Windows": {"server-name": "reason"}}`. The run fails if a known failure starts working, so the list stays true.
+
+`scripts/start_servers.py` refuses to run on a person's machine, because it starts other people's programs.
+
 ## Extraction provenance
 
 Extracted without changing payload bytes from `OpenCoven/coven-cave` commit `febf36ab1cbb76f5ee58b17f6ea75aeea020c630`, as part of https://github.com/OpenCoven/coven-cave/issues/5993. Existing author, license, source revision, and third-party notice metadata is retained. Cave owns the application UI and runtime contracts; this repository owns payload authoring and distribution.
@@ -92,4 +101,4 @@ The root .claude-plugin/marketplace.json supports codex plugin marketplace add O
 
 ## Checks
 
-Before publication run the generator check, sync tests, launch pin tests, advisory decision check, lock watch tests, audited Craft content tests, payload packager, and byte-for-byte payload tests. Preserve third-party licenses and provenance. Never commit credentials or add tool/vendor co-author trailers. Commits use Val's author identity and a Coven-Harness provenance trailer.
+Before publication run the generator check, sync tests, launch pin tests, advisory decision check, lock watch tests, server start tests, audited Craft content tests, payload packager, and byte-for-byte payload tests. Preserve third-party licenses and provenance. Never commit credentials or add tool/vendor co-author trailers. Commits use Val's author identity and a Coven-Harness provenance trailer.
