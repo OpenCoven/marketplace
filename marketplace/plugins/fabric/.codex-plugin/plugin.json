@@ -1,6 +1,6 @@
 {
   "name": "fabric",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Microsoft Fabric REST/OpenAPI context for AI-assisted Fabric development, served locally.",
   "author": {
     "name": "OpenCoven"

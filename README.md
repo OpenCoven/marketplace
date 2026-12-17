@@ -19,14 +19,16 @@ Register the marketplace with Codex using the `marketplace/` directory, which co
 
 ## Pinning tool servers
 
-Every tool server launches one exact, reviewed release. `sync-marketplace.py` and its `--check` refuse anything else and name the entry:
+Every tool server launches one exact, reviewed release, with its dependencies locked to the time of that review. `sync-marketplace.py` and its `--check` refuse anything else and name the entry:
 
 | Launcher | Required form |
 | --- | --- |
-| `npx` | `name@1.2.3`, or `git+https://…#<full commit>` |
-| `uvx` | `--from name==1.2.3 name`, or `--from git+https://…@<full commit> name` |
+| `npx` | `--before=<cutoff> name@1.2.3`, or `git+https://…#<full commit>` in place of the name |
+| `uvx` | `--exclude-newer <cutoff> --from name==1.2.3 name`, or `--from git+https://…@<full commit> name` |
 | `dnx` | `Name@1.2.3` |
 | `docker run` | `image@sha256:<digest>`, optionally with a tag for readers |
+
+The cutoff is a UTC time such as `2026-12-17T00:00:00Z`. npm and PyPI ignore every package version published after it, so a server's dependencies resolve the same way on each start. `dnx` has no such option, so the NuGet entry's dependencies still float.
 
 Other package runners and shells are refused, because the check cannot read what they would launch.
 
@@ -38,7 +40,15 @@ To choose a release:
 4. Start the server in an isolated container, with no real credentials, and confirm it lists its tools.
 5. Raise the plugin's `version`, so existing installs are offered the update.
 
-A pin does not lock the server's own dependencies: npm and PyPI still choose those at install time. When a dependency breaks a pinned server, add it as an exact `uvx --with name==1.2.3`.
+A cutoff holds back fixes as well as attacks: a dependency's security fix reaches nobody until the cutoff moves past it. To move a server's cutoff:
+
+1. Set it to the current UTC time or earlier. The check refuses a future time.
+2. Audit the tree it now resolves: `npm install --before=<cutoff> name@1.2.3` in an empty folder, then `npm audit`.
+3. Start the server as in step 4 above, and raise the plugin's `version`.
+
+Do this when a dependency of a listed server gets an advisory, and whenever a server's own version changes.
+
+When a dependency breaks a pinned server, add it as an exact `uvx --with name==1.2.3`.
 
 To stop offering a server, add `"withdrawn": {"reason": "…", "replacement": "other-plugin"}` to its catalog entry; `replacement` is optional. It leaves the MCP export and is marked `NOT_AVAILABLE`. Its package keeps the pinned launch, so existing installs still work.
 

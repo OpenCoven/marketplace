@@ -1,6 +1,6 @@
 {
   "name": "stackql",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Query, provision, and operate cloud, SaaS, and API resources using SQL, over MCP.",
   "author": {
     "name": "OpenCoven"

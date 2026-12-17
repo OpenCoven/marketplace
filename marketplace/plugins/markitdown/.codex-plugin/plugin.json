@@ -1,6 +1,6 @@
 {
   "name": "markitdown",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Convert PDF, Office, image, and audio files to Markdown for agent ingestion.",
   "author": {
     "name": "OpenCoven"

@@ -1,5 +1,8 @@
 """Refuse a tool server whose launch can resolve to a different release later.
 
+That covers the server and what it depends on: npx and uvx must carry a cutoff
+time, so no dependency resolves to a release published after the review.
+
 Anything this module cannot read with certainty is refused rather than guessed:
 an unknown option may take a value, and misreading it would let an unpinned
 package through.
@@ -8,6 +11,7 @@ package through.
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 from typing import Any
 
 SEMVER = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
@@ -20,6 +24,8 @@ PYPI_EXACT_RE = re.compile(
 PYPI_GIT_RE = re.compile(r"git\+https://[^\s#@]+@[0-9a-f]{40}")
 NUGET_EXACT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*@\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?")
 IMAGE_DIGEST_RE = re.compile(r"[a-z0-9][a-z0-9._:/-]*(?::[A-Za-z0-9_.-]+)?@sha256:[0-9a-f]{64}")
+
+CUTOFF_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 
 DOCKER_FLAGS = {"-i", "-t", "-it", "-ti", "--interactive", "--tty", "--rm", "--init", "--read-only"}
 DOCKER_VALUE_OPTIONS = {
@@ -41,12 +47,41 @@ def _command_name(command: str) -> str:
     return re.sub(r"\.(?:exe|cmd|bat|ps1)$", "", name)
 
 
+def _cutoff_problem(option: str, values: list[str]) -> str | None:
+    """Why these cutoff values do not lock dependencies to one past moment."""
+    example = f"{option}=2026-12-17T00:00:00Z"
+    if not values:
+        return (
+            f"dependencies are not locked: add {example}, the time this release was reviewed, "
+            "before the package"
+        )
+    if len(values) > 1:
+        return f"more than one {option}; keep one"
+    value = values[0]
+    try:
+        if not CUTOFF_RE.fullmatch(value):
+            raise ValueError(value)
+        cutoff = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        # A bare date means a different moment on each machine.
+        return f"{option} {value!r} must be a UTC time, such as {example}"
+    if cutoff > datetime.now(timezone.utc):
+        return f"{option} {value!r} is in the future, so it locks nothing yet"
+    return None
+
+
 def _npx(args: list[str]) -> str | None:
     packages: list[str] = []
+    cutoffs: list[str] = []
     index = 0
     while index < len(args):
         arg = args[index]
         if arg in {"-y", "--yes"}:
+            index += 1
+        elif arg == "--before":
+            return "write the npx cutoff as one argument: --before=2026-12-17T00:00:00Z"
+        elif arg.startswith("--before="):
+            cutoffs.append(arg.split("=", 1)[1])
             index += 1
         elif arg in {"-p", "--package"}:
             if index + 1 >= len(args):
@@ -70,25 +105,29 @@ def _npx(args: list[str]) -> str | None:
                 return f"{package!r} must be git+https with a full commit (#<40 hex characters>)"
         elif not NPM_EXACT_RE.fullmatch(package):
             return f"{package!r} needs an exact version, such as name@1.2.3"
-    return None
+    return _cutoff_problem("--before", cutoffs)
 
 
 def _uvx(args: list[str]) -> str | None:
     source = None
     requirements: list[str] = []
+    cutoffs: list[str] = []
     index = 0
     while index < len(args) and args[index].startswith("-"):
         option, separator, value = args[index].partition("=")
-        if option not in {"--from", "--with"}:
+        if option not in {"--from", "--with", "--exclude-newer"}:
             return f"unrecognized uvx option {args[index]!r} before the command"
         if not separator:
             if index + 1 >= len(args):
-                return f"uvx option {option} names no package"
+                return f"uvx option {option} has no value"
             value = args[index + 1]
             index += 1
-        if option == "--from":
-            source = value
-        requirements.append(value)
+        if option == "--exclude-newer":
+            cutoffs.append(value)
+        else:
+            if option == "--from":
+                source = value
+            requirements.append(value)
         index += 1
     if source is None:
         return "uvx needs --from name==1.2.3 before the command"
@@ -100,7 +139,7 @@ def _uvx(args: list[str]) -> str | None:
                 return f"{requirement!r} needs a full commit (@<40 hex characters>)"
         elif not PYPI_EXACT_RE.fullmatch(requirement):
             return f"{requirement!r} needs one exact version, such as name==1.2.3"
-    return None
+    return _cutoff_problem("--exclude-newer", cutoffs)
 
 
 def _dnx(args: list[str]) -> str | None:

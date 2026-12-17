@@ -1,6 +1,6 @@
 {
   "name": "searxng",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Privacy-respecting metasearch with pagination and URL reading through a SearXNG instance.",
   "author": {
     "name": "OpenCoven"

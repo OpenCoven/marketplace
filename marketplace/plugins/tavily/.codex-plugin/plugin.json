@@ -1,6 +1,6 @@
 {
   "name": "tavily",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Advanced web search and answer extraction tuned for AI agents.",
   "author": {
     "name": "OpenCoven"

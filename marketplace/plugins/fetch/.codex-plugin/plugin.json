@@ -1,6 +1,6 @@
 {
   "name": "fetch",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Web content retrieval through the MCP reference Fetch server.",
   "author": {
     "name": "OpenCoven"
