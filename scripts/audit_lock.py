@@ -38,6 +38,10 @@ PYTHONS = ("3.13", "3.11")
 Advisory = dict[str, str]
 
 
+class Unresolvable(RuntimeError):
+    """The package manager answered, and says no set of dependencies fits."""
+
+
 def stamp(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -161,7 +165,8 @@ def uv_packages(package: str, extras: list[str], cutoff: str, python: str) -> li
         return packages
     if python != PYTHONS[0] and "--python-version" in resolved.stderr:
         return None
-    raise RuntimeError(f"uv could not resolve {package} on Python {python}: {resolved.stderr.strip()[-300:]}")
+    failure = Unresolvable if "unsatisfiable" in re.sub(r"\s+", " ", resolved.stderr) else RuntimeError
+    raise failure(f"uv could not resolve {package} on Python {python}: {resolved.stderr.strip()[-300:]}")
 
 
 def uv_advisories(package: str, extras: list[str], cutoff: str) -> list[Advisory]:
@@ -277,7 +282,12 @@ def check(server: dict[str, Any], now: datetime, audit: Callable[..., list[Advis
     try:
         for version, package, published in releases(server, now)[:MAX_CANDIDATES]:
             # The --with pins mend the release in use. A newer one is judged without them.
-            advisories = audit({**server, "with": []}, package, stamp(now))
+            try:
+                advisories = audit({**server, "with": []}, package, stamp(now))
+            except Unresolvable as error:
+                # uvx could not start this release either, so it is not one to offer.
+                result.setdefault("unusable", []).append(f"{version}: {error}")
+                continue
             if not any(item["severity"] in SERIOUS | {"unknown"} for item in advisories):
                 result["newer"] = {"version": version, "published": stamp(published), "minor_advisories": len(advisories)}
                 break

@@ -112,6 +112,16 @@ class NewerReleases(unittest.TestCase):
         checked(lambda entry, package, _cutoff: seen.append((package, entry["with"])) or [], lambda *_: self.ready, **{"with": ["dep==1.0.0"]})
         self.assertEqual(seen, [("sample@1.0.0", ["dep==1.0.0"]), ("sample@1.2.0", [])])
 
+    def test_a_release_that_cannot_resolve_is_passed_over_but_a_locked_tree_is_not(self):
+        def audit(_server, package, _cutoff):
+            if package.endswith(("1.2.0", "1.0.0")):
+                raise audit_lock.Unresolvable("no solution")
+            return []
+        result = checked(audit, lambda *_: self.ready)
+        self.assertEqual(result["newer"]["version"], "1.1.0")
+        self.assertEqual(result["unusable"], ["1.2.0: no solution"])
+        self.assertEqual(result["problems"], ["the locked tree was not audited: no solution"])
+
     def test_an_advisory_of_unknown_severity_is_not_called_clean(self):
         self.assertNotIn("newer", checked(lambda *_: [advisory(severity="unknown")], lambda *_: self.ready))
 
