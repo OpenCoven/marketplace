@@ -20,6 +20,7 @@ jobs:
       - run: node scripts/launch-pins.test.mjs
       - run: python3 scripts/audit_lock.py --check-decisions
       - run: python3 scripts/test_lock_watch.py
+      - run: python3 scripts/test_start_servers.py
       - run: node scripts/crafts-audited-content.test.mjs
       - run: node scripts/package-payloads.mjs
       - run: node scripts/package-payloads.test.mjs
